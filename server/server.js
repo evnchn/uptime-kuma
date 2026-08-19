@@ -387,15 +387,11 @@ let needSetup = false;
 
     log.debug("server", "Adding socket handler");
     io.on("connection", async (socket) => {
-        await sendInfo(socket, true);
-
-        if (needSetup) {
-            log.info("server", "Redirect to setup page");
-            socket.emit("setup");
-        }
-
         // ***************************
         // Public Socket API
+        // Register all listeners BEFORE any await to prevent race conditions
+        // where client events (e.g. "login") arrive before handlers are attached.
+        // See https://github.com/louislam/uptime-kuma/issues/7710
         // ***************************
 
         socket.on("loginByToken", async (token, callback) => {
@@ -1744,8 +1740,15 @@ let needSetup = false;
         log.debug("server", "added all socket handlers");
 
         // ***************************
-        // Better do anything after added all socket handlers here
+        // All socket handlers registered, now safe to await
         // ***************************
+
+        await sendInfo(socket, true);
+
+        if (needSetup) {
+            log.info("server", "Redirect to setup page");
+            socket.emit("setup");
+        }
 
         log.debug("auth", "check auto login");
         if (await setting("disableAuth")) {
