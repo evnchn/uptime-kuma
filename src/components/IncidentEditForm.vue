@@ -21,6 +21,7 @@
             :model-value="modelValue.content"
             tag="div"
             :contenteditable="true"
+            :no-html="true"
             class="content"
             data-testid="incident-content-editable"
             @update:model-value="updateField('content', $event)"
