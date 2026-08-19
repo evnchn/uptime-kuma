@@ -49,5 +49,30 @@ describe(
 
             await assert.rejects(postgresMonitor.check(monitor, heartbeat, {}), regex);
         });
+
+        test("check() does not reject empty password as undefined (#7721)", async () => {
+            const postgresMonitor = new PostgresMonitorType();
+            const monitor = {
+                // Empty password: postgresql://postgres:@localhost:5432/postgres
+                databaseConnectionString: "postgresql://postgres:@localhost:15432/postgres",
+            };
+
+            const heartbeat = {
+                msg: "",
+                status: PENDING,
+            };
+
+            // Should fail with a connection error, NOT "Password is undefined"
+            try {
+                await postgresMonitor.check(monitor, heartbeat, {});
+                assert.fail("Expected an error but check succeeded");
+            } catch (err) {
+                assert.notStrictEqual(
+                    err.message,
+                    "Password is undefined.",
+                    "Empty password should not be rejected as undefined"
+                );
+            }
+        });
     }
 );

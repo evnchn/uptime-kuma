@@ -41,7 +41,9 @@ class PostgresMonitorType extends MonitorType {
                 config.ssl = config.ssl === "true";
             }
 
-            if (config.password === "") {
+            if (config.password == null) {
+                // An empty string password is valid (means "no password").
+                // Only reject when password is truly absent (undefined/null).
                 // See https://github.com/brianc/node-postgres/issues/1927
                 reject(new Error("Password is undefined."));
                 return;
