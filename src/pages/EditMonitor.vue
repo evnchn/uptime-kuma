@@ -1343,7 +1343,7 @@
                                         <template
                                             v-if="
                                                 !monitor.system_service_name ||
-                                                /^[a-zA-Z0-9_\-\.\@\ ]+$/.test(monitor.system_service_name)
+                                                /^[a-zA-Z0-9._\-@]+$/.test(monitor.system_service_name.trim())
                                             "
                                         >
                                             <div v-if="$root.info.runtime.platform === 'linux'" class="mt-2">
