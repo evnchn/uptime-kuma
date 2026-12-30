@@ -383,35 +383,38 @@ app.use(function (req, res, next) {
     });
 
     log.debug("server", "Adding socket handler");
-    io.on("connection", async (socket) => {
-        await sendInfo(socket, true);
+    // Look up the session before the client is connected, so no handler has to wait for it.
+    // Socket.IO drops events which arrive before their handler is added.
+    io.use(async (socket, next) => {
+        try {
+            if (!(await Settings.get("disableAuth"))) {
+                let apiKey;
 
-        if (await needSetup()) {
-            log.info("server", "Redirect to setup page");
-            socket.emit("setup");
-        }
+                // API keys only work as a socket login when the API & MCP is enabled
+                if (await Settings.get("apiEnabled")) {
+                    apiKey = readApiKey(socket.request.headers.authorization);
+                }
 
-        let session;
-
-        if (!(await Settings.get("disableAuth"))) {
-            let apiKey;
-
-            // API keys only work as a socket login when the API & MCP is enabled
-            if (await Settings.get("apiEnabled")) {
-                apiKey = readApiKey(socket.request.headers.authorization);
+                socket.session = await getSessionFromHeaders(socket.request.headers.cookie, apiKey);
+            } else {
+                socket.session = await getDisableAuthSession();
             }
-
-            session = await getSessionFromHeaders(socket.request.headers.cookie, apiKey);
-        } else {
-            session = await getDisableAuthSession();
+            next();
+        } catch (e) {
+            log.error("auth", e);
+            // Clients do not retry after next(e) alone, only after a lost connection
+            socket.conn.close();
+            next(e);
         }
+    });
+
+    io.on("connection", async (socket) => {
+        // Do not await anything here until all socket handlers are added
+        const session = socket.session;
 
         if (session) {
             socket.userID = session.user.id;
-            socket.session = session;
             socket.headers = createHeaders(socket.request.headers.cookie);
-            socket.emit("session", session.user.username);
-            log.debug("auth", `Session active:`, session.session.ipAddress, session.user.username);
         }
 
         // ***************************
@@ -1440,7 +1443,16 @@ app.use(function (req, res, next) {
         // Better do anything after added all socket handlers here
         // ***************************
 
+        await sendInfo(socket, true);
+
+        if (await needSetup()) {
+            log.info("server", "Redirect to setup page");
+            socket.emit("setup");
+        }
+
         if (session) {
+            socket.emit("session", session.user.username);
+            log.debug("auth", `Session active:`, session.session.ipAddress, session.user.username);
             await afterLogin(socket, session.user);
         } else {
             socket.emit("loginRequired");
